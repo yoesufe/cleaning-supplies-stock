@@ -57,6 +57,8 @@ main{padding:26px 0 60px}.admin-nav{margin-bottom:44px}.admin-tabs{display:grid;
 @media(max-width:760px){.backup-head{flex-direction:column}.backup-actions{width:100%}.backup-actions .btn{flex:1}}
 
 .language-setting{display:flex;align-items:center;justify-content:space-between;gap:18px}.language-setting .setting-row{min-width:260px}.language-setting select{height:48px;border:1px solid #e0ebf0;border-radius:14px;padding:0 14px;background:#fff;color:#1b2e3b;outline:none;width:100%}#app[dir="rtl"] .settings-grid,#app[dir="rtl"] .settings-horizontal{direction:rtl}#app[dir="rtl"] .setting-row{direction:rtl}#app[dir="rtl"] table{direction:rtl}@media(max-width:700px){.language-setting{display:block}.language-setting .setting-row{min-width:0;margin-top:12px}}.photo-viewer-modal{z-index:100000;background:rgba(5,22,31,.86);padding:20px}.photo-viewer-card{position:relative;width:min(1100px,94vw);height:min(90vh,900px);display:flex;align-items:center;justify-content:center}.photo-viewer-card img{display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.45);background:#fff}.photo-viewer-close{position:absolute;right:-4px;top:-10px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#24404e;font-size:30px;line-height:1;cursor:pointer;z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.25)}.tx-card-photo img,.thumb{cursor:zoom-in}
+.stock-search-controls{display:flex;align-items:center;gap:10px;margin-top:12px}.stock-search-controls .search-box{flex:1;min-width:0;margin-top:0}.anomaly-filter-btn{flex:0 0 auto;min-height:48px;padding:10px 14px;white-space:nowrap}.anomaly-filter-btn.anomaly-filter-active{background:#c84b42;color:#fff}
+@media(max-width:650px){.stock-search-controls{flex-direction:column;align-items:stretch}.anomaly-filter-btn{width:100%}}
 /* Admin stock anomaly marking + filtered transaction totals */
 .stock-anomaly-row{border-color:#f2c7c3!important;background:#fff8f7!important}
 .stock-anomaly-label{display:block;margin-top:4px;color:#c84b42;font-size:10px;font-weight:900;letter-spacing:.25px}
@@ -461,6 +463,7 @@ function isLowStock(row){
 // Penanda DATA JANGGAL disimpan di tabel Supabase agar terlihat oleh semua user/perangkat.
 let stockAnomalyIds=[];
 let stockAnomalyChannel=null;
+let stockAnomalyOnlyFilter=false;
 async function loadStockAnomalySettings(){
   if(!sb) return;
   const {data,error}=await sb.from("stock_anomaly_flags").select("item_id").eq("flagged",true);
@@ -468,6 +471,11 @@ async function loadStockAnomalySettings(){
   stockAnomalyIds=(Array.isArray(data)?data:[]).map(row=>String(row.item_id));
 }
 function isStockAnomaly(itemId){return stockAnomalyIds.includes(String(itemId))}
+function toggleStockAnomalyFilter(scope){
+  stockAnomalyOnlyFilter=!stockAnomalyOnlyFilter;
+  const input=document.getElementById(scope==="admin"?"dashboardItemSearch":"staffStockSearch");
+  if(scope==="admin")filterDashboardItems(input?.value||"");else filterStaffStock(input?.value||"");
+}
 function startStockAnomalyRealtime(){
   if(!sb||stockAnomalyChannel)return;
   stockAnomalyChannel=sb.channel("stock-anomaly-flags-live")
@@ -530,7 +538,7 @@ function dashboardPage(){
     <div class="card stat"><div><small>Total Registrar</small><div class="num">${regs.length}</div><span class="badge safe">Aktif</span></div><div class="stat-icon">${icon("user")}</div></div>
     <div class="card stat"><div><small>Stok Menipis / Habis</small><div class="num">${lowStock.length}</div><span class="badge ${lowStock.length?'warn':'safe'}">${lowStock.length?'Perlu perhatian':'Aman'}</span></div><div class="stat-icon">${lowStock.length?icon('warning'):icon('check')}</div></div>
   </div>
-  <div class="card search-card"><div class="dash-card-head"><div><h3 class="panel-title"><span class="ico">${icon("search")}</span>Cari Barang</h3><div class="muted search-subtitle">Ketik nama barang untuk melihat stok dengan cepat.</div></div><span id="dashboardItemCount" class="muted">${items.length} item</span></div><div class="search-box"><span aria-hidden="true">${icon("search")}</span><input id="dashboardItemSearch" type="search" placeholder="Cari nama barang..." autocomplete="off" oninput="filterDashboardItems(this.value)" aria-label="Cari barang"></div></div>
+  <div class="card search-card"><div class="dash-card-head"><div><h3 class="panel-title"><span class="ico">${icon("search")}</span>Cari Barang</h3><div class="muted search-subtitle">Ketik nama barang untuk melihat stok dengan cepat.</div></div><span id="dashboardItemCount" class="muted">${items.length} item</span></div><div class="stock-search-controls"><div class="search-box"><span aria-hidden="true">${icon("search")}</span><input id="dashboardItemSearch" type="search" placeholder="Cari nama barang..." autocomplete="off" oninput="filterDashboardItems(this.value)" aria-label="Cari barang"></div><button type="button" id="dashboardAnomalyFilter" class="btn light anomaly-filter-btn" onclick="toggleStockAnomalyFilter('admin')">⚠ DATA JANGGAL</button></div></div>
   <div class="two">
     <div class="card dash-card"><div class="dash-card-head"><div><h3 class="panel-title"><span class="ico">${icon("box")}</span>Stok Barang</h3><div class="stock-summary"><span class="stock-chip">${totalStock} unit tersedia</span><span class="stock-chip warn">${lowOnly.length} menipis</span><span class="stock-chip out">${emptyStock.length} habis</span></div></div><span class="muted">Batas ≤ ${threshold}</span></div><div id="dashboardItemList" class="dash-list">${itemList}</div></div>
     <div class="card dash-card"><div class="dash-card-head"><h3 class="panel-title"><span class="ico">${icon("warning")}</span>Notifikasi Stok</h3><span class="muted">Batas ≤ ${threshold}</span></div><div class="alert-list">${lowList}</div></div>
@@ -569,7 +577,7 @@ async function loadAdminStaffDashboard(){
     const lowOnly=boot.stock.filter(x=>Number(x.stock||0)>0&&Number(x.stock||0)<=threshold);
     if(totalEl)totalEl.textContent=total;
     if(summary)summary.innerHTML=`<span class="stock-chip">${total} unit tersedia</span><span class="stock-chip warn">${lowOnly.length} menipis</span><span class="stock-chip out">${empty.length} habis</span>`;
-    if(list){const q=String(document.getElementById('dashboardItemSearch')?.value||'').trim().toLowerCase();const items=Array.isArray(boot.items)?boot.items:[];const filtered=items.filter(i=>String(i.name||'').toLowerCase().includes(q));const map=new Map(boot.stock.map(x=>[String(x.id),Number(x.stock)||0]));list.innerHTML=filtered.length?filtered.map((i,n)=>renderDashboardStockItem(i,n,map.get(String(i.id))??0,threshold)).join(''):'<div class="dash-empty">Tidak ada barang yang cocok dengan pencarian.</div>';}
+    if(list){const q=String(document.getElementById('dashboardItemSearch')?.value||'').trim().toLowerCase();const items=Array.isArray(boot.items)?boot.items:[];const filtered=items.filter(i=>String(i.name||'').toLowerCase().includes(q)&&(!stockAnomalyOnlyFilter||isStockAnomaly(i.id)));const map=new Map(boot.stock.map(x=>[String(x.id),Number(x.stock)||0]));list.innerHTML=filtered.length?filtered.map((i,n)=>renderDashboardStockItem(i,n,map.get(String(i.id))??0,threshold)).join(''):'<div class="dash-empty">Tidak ada barang yang cocok dengan pencarian.</div>';}
     const visible=rows.slice(0,50);
     box.innerHTML=`<div class="admin-staff-table-wrap"><table class="admin-staff-table"><thead><tr><th>Tanggal</th><th>Registrar</th><th>Barang</th><th>Jenis</th><th>Qty</th><th>Purpose</th><th>Foto</th></tr></thead><tbody>${visible.map(t=>{
       const type=String(t.trans_type||'').toUpperCase();
@@ -590,10 +598,11 @@ function filterDashboardItems(query){
   const items=Array.isArray(boot?.items)?boot.items:[];
   const stockRows=Array.isArray(boot?.stock)?boot.stock:[];
   const stockMap=new Map(stockRows.map(x=>[String(x.id),getStockValue(x)]));
-  const filtered=items.filter(i=>String(i.name||"").toLowerCase().includes(q));
+  const filtered=items.filter(i=>String(i.name||"").toLowerCase().includes(q)&&(!stockAnomalyOnlyFilter||isStockAnomaly(i.id)));
+  const filterBtn=document.getElementById("dashboardAnomalyFilter");if(filterBtn)filterBtn.classList.toggle("anomaly-filter-active",stockAnomalyOnlyFilter);
   const threshold=(Number.isFinite(Number(boot?.threshold))?Number(boot.threshold):10);
   list.innerHTML=filtered.length?filtered.map((i,n)=>renderDashboardStockItem(i,n,stockMap.get(String(i.id))??0,threshold)).join(''):`<div class="dash-empty">Tidak ada barang yang cocok dengan pencarian.</div>`;
-  if(count)count.textContent=q?`${filtered.length} dari ${items.length} item`:`${items.length} item`;
+  if(count)count.textContent=stockAnomalyOnlyFilter?`${filtered.length} data janggal`:(q?`${filtered.length} dari ${items.length} item`:`${items.length} item`);
 }
 
 function toggleLoginPin(){
@@ -635,7 +644,7 @@ function staffStockPage(){
     <div class="card stat"><div><small>Stok Menipis</small><div class="num">${low}</div><span class="badge ${low?'warn':'safe'}">${low?'Perlu perhatian':'Aman'}</span></div><div class="stat-icon">${icon(low?'warning':'check')}</div></div>
     <div class="card stat"><div><small>Stok Habis</small><div class="num">${empty}</div><span class="badge ${empty?'out':'safe'}">${empty?'HABIS':'Aman'}</span></div><div class="stat-icon">${icon(empty?'warning':'check')}</div></div>
   </div>
-  <div class="card search-card"><div class="dash-card-head"><div><h3 class="panel-title"><span class="ico">${icon("search")}</span>Cari Barang</h3><div class="muted search-subtitle">Ketik nama barang untuk melihat stok dengan cepat.</div></div><span id="staffStockCount" class="muted">${items.length} item</span></div><div class="search-box"><span aria-hidden="true">${icon("search")}</span><input id="staffStockSearch" type="search" placeholder="Cari nama barang..." autocomplete="off" oninput="filterStaffStock(this.value)" aria-label="Cari nama barang"></div></div>
+  <div class="card search-card"><div class="dash-card-head"><div><h3 class="panel-title"><span class="ico">${icon("search")}</span>Cari Barang</h3><div class="muted search-subtitle">Ketik nama barang untuk melihat stok dengan cepat.</div></div><span id="staffStockCount" class="muted">${items.length} item</span></div><div class="stock-search-controls"><div class="search-box"><span aria-hidden="true">${icon("search")}</span><input id="staffStockSearch" type="search" placeholder="Cari nama barang..." autocomplete="off" oninput="filterStaffStock(this.value)" aria-label="Cari nama barang"></div><button type="button" id="staffAnomalyFilter" class="btn light anomaly-filter-btn" onclick="toggleStockAnomalyFilter('staff')">⚠ DATA JANGGAL</button></div></div>
   <div class="card dash-card"><div class="dash-card-head"><div><h3 class="panel-title"><span class="ico">${icon("box")}</span>Semua Stok Barang</h3><div class="stock-summary"><span class="stock-chip">${total} unit tersedia</span><span class="stock-chip warn">${low} menipis</span><span class="stock-chip out">${empty} habis</span></div></div><span class="muted">Batas ≤ ${threshold}</span></div><div id="staffStockList" class="dash-list">${list}</div></div>
   <div class="dashboard-note">${icon("check")} <strong>Stok saat ini</strong> dihitung dari stok awal + ENTER − EXIT. STAFF hanya dapat melihat stok dan tidak dapat mengubah data dari halaman ini.</div>`;
 }
@@ -648,9 +657,10 @@ function filterStaffStock(query){
   const stockRows=Array.isArray(boot?.stock)?boot.stock:[];
   const stockMap=new Map(stockRows.map(x=>[String(x.id),Number(x.stock)||0]));
   const threshold=(Number.isFinite(Number(boot?.threshold))?Number(boot.threshold):2);
-  const filtered=items.filter(i=>String(i.name||"").toLowerCase().includes(q));
+  const filtered=items.filter(i=>String(i.name||"").toLowerCase().includes(q)&&(!stockAnomalyOnlyFilter||isStockAnomaly(i.id)));
+  const filterBtn=document.getElementById("staffAnomalyFilter");if(filterBtn)filterBtn.classList.toggle("anomaly-filter-active",stockAnomalyOnlyFilter);
   list.innerHTML=filtered.length?filtered.map((i,n)=>{const st=stockMap.get(String(i.id))??0;const low=st<=threshold,flagged=isStockAnomaly(i.id);return `<div class="dash-item ${flagged?'stock-anomaly-row':''}"><span class="dash-index">${n+1}</span><span class="dash-name">${esc(i.name)}${flagged?'<span class="stock-anomaly-label">⚠ DATA JANGGAL</span>':''}</span><span class="dash-stock ${low?'low':''}">${st}</span><span class="dash-count">${st<=0?'HABIS':(low?'MENIPIS':'stok')}</span></div>`}).join(''):'<div class="dash-empty">Tidak ada barang yang cocok dengan pencarian.</div>';
-  if(count)count.textContent=q?`${filtered.length} dari ${items.length} item`:`${items.length} item`;
+  if(count)count.textContent=stockAnomalyOnlyFilter?`${filtered.length} data janggal`:(q?`${filtered.length} dari ${items.length} item`:`${items.length} item`);
 }
 
 function staffPage(){
